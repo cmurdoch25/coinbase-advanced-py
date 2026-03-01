@@ -6,7 +6,6 @@ import websockets
 
 class MockWebSocketServer:
     def __init__(self, host="localhost", port=8765):
-        self.start_server = None
         self.host = host
         self.port = port
         self.server = None
@@ -23,44 +22,36 @@ class MockWebSocketServer:
         finally:
             self.active_websockets.discard(websocket)
 
-    def initialize_server(self):
-        return websockets.serve(self.handler, self.host, self.port)
-
     async def start(self):
-        self.start_server = self.initialize_server()
-        self.server = await self.start_server
+        self.server = await websockets.serve(self.handler, self.host, self.port)
 
     async def stop(self):
-        WebSocketTask = namedtuple("WebSocketTask", ["ws", "task"])
-
-        tasks = [
-            WebSocketTask(ws, asyncio.create_task(ws.close()))
-            for ws in self.active_websockets
-        ]
-        await asyncio.gather(*(task.task for task in tasks))
-        self.active_websockets -= {task.ws for task in tasks}
-
         if self.server:
-            self.server.close()
-            await self.server.wait_closed()  # Ensure the server is fully closed
+            self.server.close(close_connections=True)
+            await asyncio.sleep(0.2)  # Allow cleanup
+        self.active_websockets.clear()
 
     async def restart_with_error(self):
+        # First trigger the error on active connections
         await self.trigger_connection_closed_error()
-        await self.stop()
-        await asyncio.sleep(1)  # Short delay to ensure the port is freed up
+        # Then fully stop the server and free the port
+        if self.server:
+            self.server.close(close_connections=False)
+            await asyncio.sleep(1)  # Ensure the port is freed up
+            self.server = None
+        # Start a new server
         await self.start()
 
     async def trigger_connection_closed_error(self):
-        WebSocketTask = namedtuple("WebSocketTask", ["ws", "task"])
+        websockets_copy = list(self.active_websockets)
+        self.active_websockets.clear()
 
         tasks = [
-            WebSocketTask(
-                ws, asyncio.create_task(ws.close(code=4000, reason="Abnormal closure"))
-            )
-            for ws in self.active_websockets
+            asyncio.create_task(ws.close(code=4000, reason="Abnormal closure"))
+            for ws in websockets_copy
         ]
-        await asyncio.gather(*(task.task for task in tasks))
-        self.active_websockets -= {task.ws for task in tasks}
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
 
 
 # Function to start the mock server

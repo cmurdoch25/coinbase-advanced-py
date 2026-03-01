@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 import websockets
+from websockets.protocol import State as WebSocketState
 
 from coinbase.constants import (
     CANDLES,
@@ -33,6 +34,7 @@ class WSBaseTest(unittest.IsolatedAsyncioTestCase):
             1000, "Normal closure", False
         )
         self.mock_websocket = AsyncMock()
+        self.mock_websocket.state = WebSocketState.OPEN
         self.mock_websocket.recv = AsyncMock(
             side_effect=[
                 connection_closed_exception,
