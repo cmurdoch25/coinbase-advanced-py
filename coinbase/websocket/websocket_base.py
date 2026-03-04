@@ -141,13 +141,18 @@ class WSBase(APIBase):
 
         logger.debug("Connecting to %s", self.base_url)
         try:
+            connect_kwargs = {
+                "open_timeout": self.timeout,
+                "max_size": self.max_size,
+                "user_agent_header": USER_AGENT,
+                "additional_headers": headers,
+                "ping_interval": None,
+            }
+            if self.base_url.startswith("wss://"):
+                connect_kwargs["ssl"] = ssl.create_default_context()
             self.websocket = await websockets.connect(
                 self.base_url,
-                open_timeout=self.timeout,
-                max_size=self.max_size,
-                user_agent_header=USER_AGENT,
-                extra_headers=headers,
-                ssl=ssl.SSLContext() if self.base_url.startswith("wss://") else None,
+                **connect_kwargs,
             )
             logger.debug("Successfully connected to %s", self.base_url)
 
@@ -460,7 +465,14 @@ class WSBase(APIBase):
         """
         :meta private:
         """
-        return self.websocket and self.websocket.open
+        if self.websocket is None:
+            return False
+        # websockets 15.x uses .state instead of .open
+        if hasattr(self.websocket, "open"):
+            return self.websocket.open
+        from websockets.protocol import State
+
+        return self.websocket.state == State.OPEN
 
     async def _resubscribe(self):
         """

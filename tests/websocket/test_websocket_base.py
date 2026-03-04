@@ -21,8 +21,10 @@ class WSBaseTest(unittest.IsolatedAsyncioTestCase):
         )
 
         # set up mock websocket messages
+        from websockets.frames import Close
+
         connection_closed_exception = websockets.ConnectionClosedOK(
-            1000, "Normal closure", False
+            Close(1000, "Normal closure"), Close(1000, "Normal closure"), False
         )
         self.mock_websocket = AsyncMock()
         self.mock_websocket.recv = AsyncMock(
