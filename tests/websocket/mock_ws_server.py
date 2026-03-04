@@ -2,6 +2,7 @@ import asyncio
 from collections import namedtuple
 
 import websockets
+from websockets.exceptions import ConnectionClosed
 
 
 class MockWebSocketServer:
@@ -18,17 +19,13 @@ class MockWebSocketServer:
             async for message in websocket:
                 # Echo the message back to the client
                 await websocket.send(message)
-        except websockets.ConnectionClosed:
+        except ConnectionClosed:
             pass
         finally:
             self.active_websockets.discard(websocket)
 
-    def initialize_server(self):
-        return websockets.serve(self.handler, self.host, self.port)
-
     async def start(self):
-        self.start_server = self.initialize_server()
-        self.server = await self.start_server
+        self.server = await websockets.serve(self.handler, self.host, self.port)
 
     async def stop(self):
         WebSocketTask = namedtuple("WebSocketTask", ["ws", "task"])
@@ -42,7 +39,7 @@ class MockWebSocketServer:
 
         if self.server:
             self.server.close()
-            await self.server.wait_closed()  # Ensure the server is fully closed
+            await asyncio.sleep(0)  # Allow the server to finish closing
 
     async def restart_with_error(self):
         await self.trigger_connection_closed_error()
