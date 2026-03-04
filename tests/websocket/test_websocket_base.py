@@ -4,6 +4,8 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 import websockets
+from websockets.frames import Close
+from websockets.protocol import State as WSState
 
 from coinbase.constants import SUBSCRIBE_MESSAGE_TYPE, UNSUBSCRIBE_MESSAGE_TYPE
 from coinbase.websocket import WSClient, WSClientConnectionClosedException
@@ -22,9 +24,10 @@ class WSBaseTest(unittest.IsolatedAsyncioTestCase):
 
         # set up mock websocket messages
         connection_closed_exception = websockets.ConnectionClosedOK(
-            1000, "Normal closure", False
+            Close(1000, "Normal closure"), Close(1000, "Normal closure"), False
         )
         self.mock_websocket = AsyncMock()
+        self.mock_websocket.state = WSState.OPEN
         self.mock_websocket.recv = AsyncMock(
             side_effect=[
                 "test message",
@@ -139,7 +142,7 @@ class WSBaseTest(unittest.IsolatedAsyncioTestCase):
         # reopen
         self.ws.open()
         self.assertIsNotNone(self.ws.websocket)
-        self.assertTrue(self.ws.websocket.open)
+        self.assertEqual(self.ws.websocket.state, WSState.OPEN)
 
         # close
         self.ws.close()
@@ -359,7 +362,7 @@ class WSBaseTest(unittest.IsolatedAsyncioTestCase):
         # reopen
         await self.ws.open_async()
         self.assertIsNotNone(self.ws.websocket)
-        self.assertTrue(self.ws.websocket.open)
+        self.assertEqual(self.ws.websocket.state, WSState.OPEN)
 
         # close
         await self.ws.close_async()
