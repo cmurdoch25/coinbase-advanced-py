@@ -6,7 +6,6 @@ import websockets
 
 class MockWebSocketServer:
     def __init__(self, host="localhost", port=8765):
-        self.start_server = None
         self.host = host
         self.port = port
         self.server = None
@@ -23,12 +22,8 @@ class MockWebSocketServer:
         finally:
             self.active_websockets.discard(websocket)
 
-    def initialize_server(self):
-        return websockets.serve(self.handler, self.host, self.port)
-
     async def start(self):
-        self.start_server = self.initialize_server()
-        self.server = await self.start_server
+        self.server = await websockets.serve(self.handler, self.host, self.port)
 
     async def stop(self):
         WebSocketTask = namedtuple("WebSocketTask", ["ws", "task"])

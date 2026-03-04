@@ -10,6 +10,7 @@ from typing import IO, Callable, List, Optional, Union
 
 import backoff
 import websockets
+from websockets.protocol import State as WSState
 
 from coinbase import jwt_generator
 from coinbase.api_base import APIBase, get_logger
@@ -146,7 +147,7 @@ class WSBase(APIBase):
                 open_timeout=self.timeout,
                 max_size=self.max_size,
                 user_agent_header=USER_AGENT,
-                extra_headers=headers,
+                additional_headers=headers,
                 ssl=ssl.SSLContext() if self.base_url.startswith("wss://") else None,
             )
             logger.debug("Successfully connected to %s", self.base_url)
@@ -460,7 +461,7 @@ class WSBase(APIBase):
         """
         :meta private:
         """
-        return self.websocket and self.websocket.open
+        return self.websocket and self.websocket.state is WSState.OPEN
 
     async def _resubscribe(self):
         """
